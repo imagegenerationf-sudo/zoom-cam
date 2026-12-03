@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -150,14 +151,15 @@ class MainActivity : AppCompatActivity() {
             addView(inner, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER))
             setOnClickListener { takePhoto() }
         }
-        val mode = pill(if (portrait) "PORTRAIT" else "PHOTO") {
+        var modeButton: TextView? = null
+        modeButton = pill(if (portrait) "PORTRAIT" else "PHOTO") {
             portrait = !portrait
             modeText.text = if (portrait) "PORTRAIT MODE  •  SOFT BACKGROUND" else "PHOTO MODE  •  READY"
-            mode.text = if (portrait) "PORTRAIT" else "PHOTO"
+            modeButton?.text = if (portrait) "PORTRAIT" else "PHOTO"
         }
         controls.addView(flip, LinearLayout.LayoutParams(dp(58), dp(58)))
         controls.addView(shot, LinearLayout.LayoutParams(dp(76), dp(76)).apply { setMargins(dp(34), 0, dp(34), 0) })
-        controls.addView(mode, LinearLayout.LayoutParams(dp(104), dp(48)))
+        controls.addView(modeButton, LinearLayout.LayoutParams(dp(104), dp(48)))
         panel.addView(controls, LinearLayout.LayoutParams(-1, dp(82)))
 
         val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
