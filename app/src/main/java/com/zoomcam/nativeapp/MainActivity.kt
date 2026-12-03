@@ -55,39 +55,118 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xff101216.toInt()); setPadding(18, 22, 18, 18) }
-        val header = TextView(this).apply { text = "ZOOMCAM"; textSize = 22f; setTextColor(-1); gravity = Gravity.CENTER; letterSpacing = .18f }
-        root.addView(header, LinearLayout.LayoutParams(-1, 48))
-        preview = PreviewView(this).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FILL_CENTER }
-        root.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(0, 12, 0, 16) })
-        modeText = TextView(this).apply { text = "PHOTO MODE"; textSize = 12f; setTextColor(0xffb9c2d0.toInt()); gravity = Gravity.CENTER }
-        root.addView(modeText, LinearLayout.LayoutParams(-1, 28))
-        val presets = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        listOf(1f, 2f, 3f, 4f).forEach { factor ->
-            val b = Button(this).apply { text = "${factor.toInt()}×"; setTextColor(-1); setBackgroundColor(0xff242a33.toInt()); setOnClickListener { setZoom(factor) } }
-            presets.addView(b, LinearLayout.LayoutParams(0, 48, 1f).apply { setMargins(4, 4, 4, 4) })
+        val bg = 0xff0e1013.toInt()
+        val card = 0xdd181b20.toInt()
+        val line = 0xff343941.toInt()
+        val accent = 0xfff0b73a.toInt()
+        val white = 0xffece8e1.toInt()
+        val muted = 0xff9aa0a8.toInt()
+        fun rounded(color: Int, radius: Float, stroke: Int = 0): android.graphics.drawable.GradientDrawable =
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(color); cornerRadius = radius
+                if (stroke != 0) setStroke(dp(1), stroke)
+            }
+        fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
-        root.addView(presets)
-        zoomText = TextView(this).apply { text = "1.0×"; setTextColor(-1); gravity = Gravity.CENTER }
-        root.addView(zoomText, LinearLayout.LayoutParams(-1, 30))
-        hardwareText = TextView(this).apply { text = "Checking camera capability…"; textSize = 11f; setTextColor(0xff8993a2.toInt()); gravity = Gravity.CENTER }
-        root.addView(hardwareText, LinearLayout.LayoutParams(-1, 22))
-        zoomSlider = SeekBar(this).apply { max = 0; progress = 0; setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { if (user) setZoom(1f + p / 100f) }
-            override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
-        }) }
-        root.addView(zoomSlider, LinearLayout.LayoutParams(-1, 38))
+        fun pill(value: String, selected: Boolean = false, onClick: () -> Unit): TextView =
+            label(value, 14f, if (selected) 0xff1b1d20.toInt() else white, true).apply {
+                setPadding(dp(18), 0, dp(18), 0)
+                background = rounded(if (selected) accent else card, dp(24).toFloat(), if (selected) accent else line)
+                setOnClickListener { onClick() }
+            }
+
+        val root = FrameLayout(this).apply { setBackgroundColor(bg) }
+        preview = PreviewView(this).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+        root.addView(preview, FrameLayout.LayoutParams(-1, -1))
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = rounded(0xdd0e1013.toInt(), dp(18).toFloat())
+        }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+        brand.addView(label("ZOOMCAM", 19f, white, true))
+        brand.addView(label("MOBILE CAMERA", 9f, muted, true))
+        header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val hdr = pill("HDR", false) {
+            Toast.makeText(this, "HDR enhancement is not available in this capture mode yet", Toast.LENGTH_SHORT).show()
+        }
+        header.addView(hdr, LinearLayout.LayoutParams(-2, dp(38)).apply { setMargins(0, 0, dp(8), 0) })
+        val gallery = pill("PHOTOS") {
+            Toast.makeText(this, "Photos are saved in Pictures/ZoomCam", Toast.LENGTH_SHORT).show()
+        }
+        header.addView(gallery, LinearLayout.LayoutParams(-2, dp(38)))
+        val topParams = FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP)
+        topParams.setMargins(dp(12), dp(12), dp(12), 0)
+        root.addView(header, topParams)
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(18))
+            background = rounded(0xf20e1013.toInt(), dp(26).toFloat(), 0xff30343a.toInt())
+        }
+        modeText = label("PHOTO MODE  •  READY", 11f, muted, true)
+        panel.addView(modeText, LinearLayout.LayoutParams(-1, dp(25)))
+
+        val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        listOf(1f, 2f, 3f, 4f).forEach { factor ->
+            val b = label("${factor.toInt()}×", 14f, white, true).apply {
+                background = rounded(card, dp(22).toFloat(), line)
+                setOnClickListener { setZoom(factor) }
+            }
+            zoomRow.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+        }
+        panel.addView(zoomRow, LinearLayout.LayoutParams(-1, dp(50)))
+
+        zoomText = label("1.0×", 16f, accent, true)
+        panel.addView(zoomText, LinearLayout.LayoutParams(-1, dp(28)))
+        zoomSlider = SeekBar(this).apply {
+            max = 300; progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { if (user) setZoom(1f + p / 100f) }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        panel.addView(zoomSlider, LinearLayout.LayoutParams(-1, dp(34)))
+        hardwareText = label("CAMERA READY  •  CHECKING CAPABILITIES", 9f, muted)
+        panel.addView(hardwareText, LinearLayout.LayoutParams(-1, dp(22)))
+
         val controls = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        val switch = Button(this).apply { text = "FLIP"; setOnClickListener { front = !front; startCamera() } }
-        val mode = Button(this).apply { text = "PORTRAIT"; setOnClickListener { portrait = !portrait; modeText.text = if (portrait) "PORTRAIT • SOFT BACKGROUND" else "PHOTO MODE"; text = if (portrait) "PHOTO" else "PORTRAIT" } }
-        val shot = Button(this).apply { text = "●"; textSize = 25f; setTextColor(0xff101216.toInt()); setBackgroundColor(0xfff4f4f4.toInt()); setOnClickListener { takePhoto() } }
-        controls.addView(switch, LinearLayout.LayoutParams(0, 58, 1f))
-        controls.addView(shot, LinearLayout.LayoutParams(0, 64, 1.2f).apply { setMargins(10, 0, 10, 0) })
-        controls.addView(mode, LinearLayout.LayoutParams(0, 58, 1f))
-        root.addView(controls, LinearLayout.LayoutParams(-1, 72))
+        val flip = label("↻", 28f, white, false).apply {
+            background = rounded(card, dp(30).toFloat(), line)
+            setOnClickListener { front = !front; startCamera() }
+        }
+        val shot = FrameLayout(this).apply {
+            background = rounded(white, dp(40).toFloat())
+            val inner = View(this@MainActivity).apply { background = rounded(white, dp(32).toFloat(), bg) }
+            addView(inner, FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER))
+            setOnClickListener { takePhoto() }
+        }
+        val mode = pill(if (portrait) "PORTRAIT" else "PHOTO") {
+            portrait = !portrait
+            modeText.text = if (portrait) "PORTRAIT MODE  •  SOFT BACKGROUND" else "PHOTO MODE  •  READY"
+            mode.text = if (portrait) "PORTRAIT" else "PHOTO"
+        }
+        controls.addView(flip, LinearLayout.LayoutParams(dp(58), dp(58)))
+        controls.addView(shot, LinearLayout.LayoutParams(dp(76), dp(76)).apply { setMargins(dp(34), 0, dp(34), 0) })
+        controls.addView(mode, LinearLayout.LayoutParams(dp(104), dp(48)))
+        panel.addView(controls, LinearLayout.LayoutParams(-1, dp(82)))
+
+        val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
+        bottomParams.setMargins(dp(10), 0, dp(10), dp(10))
+        root.addView(panel, bottomParams)
         setContentView(root)
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun setZoom(value: Float) {
         val state = camera?.cameraInfo?.zoomState?.value ?: return
