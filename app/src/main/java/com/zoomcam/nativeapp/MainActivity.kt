@@ -13,6 +13,8 @@ import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.*
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import android.hardware.camera2.CameraCharacteristics
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -36,6 +38,9 @@ class MainActivity : AppCompatActivity() {
     private var portrait = false
     private var zoom = 1f
     private lateinit var zoomText: TextView
+    private lateinit var hardwareText: TextView
+    private lateinit var zoomSlider: SeekBar
+    private var maxSupportedZoom = 1f
     private lateinit var modeText: TextView
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) startCamera() else Toast.makeText(this, "Camera permission is required", Toast.LENGTH_LONG).show()
@@ -65,12 +70,14 @@ class MainActivity : AppCompatActivity() {
         root.addView(presets)
         zoomText = TextView(this).apply { text = "1.0×"; setTextColor(-1); gravity = Gravity.CENTER }
         root.addView(zoomText, LinearLayout.LayoutParams(-1, 30))
-        val slider = SeekBar(this).apply { max = 300; progress = 0; setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
+        hardwareText = TextView(this).apply { text = "Checking camera capability…"; textSize = 11f; setTextColor(0xff8993a2.toInt()); gravity = Gravity.CENTER }
+        root.addView(hardwareText, LinearLayout.LayoutParams(-1, 22))
+        zoomSlider = SeekBar(this).apply { max = 0; progress = 0; setOnSeekBarChangeListener(object: SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { if (user) setZoom(1f + p / 100f) }
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         }) }
-        root.addView(slider, LinearLayout.LayoutParams(-1, 38))
+        root.addView(zoomSlider, LinearLayout.LayoutParams(-1, 38))
         val controls = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         val switch = Button(this).apply { text = "FLIP"; setOnClickListener { front = !front; startCamera() } }
         val mode = Button(this).apply { text = "PORTRAIT"; setOnClickListener { portrait = !portrait; modeText.text = if (portrait) "PORTRAIT • SOFT BACKGROUND" else "PHOTO MODE"; text = if (portrait) "PHOTO" else "PORTRAIT" } }
@@ -84,9 +91,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun setZoom(value: Float) {
         val state = camera?.cameraInfo?.zoomState?.value ?: return
-        zoom = value.coerceIn(1f, state.maxZoomRatio)
+        maxSupportedZoom = state.maxZoomRatio.coerceAtLeast(1f)
+        zoom = value.coerceIn(1f, maxSupportedZoom)
         camera?.cameraControl?.setZoomRatio(zoom)
-        zoomText.text = String.format(Locale.US, "%.1f×", zoom)
+        zoomText.text = String.format(Locale.US, "%.1f×  /  %.1f× max", zoom, maxSupportedZoom)
+        if (::zoomSlider.isInitialized) zoomSlider.progress = ((zoom - 1f) * 100f).toInt().coerceIn(0, zoomSlider.max)
     }
 
     private fun startCamera() {
@@ -99,6 +108,20 @@ class MainActivity : AppCompatActivity() {
             try {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, selector, p, capture)
+                // CameraX remains usable on LIMITED devices; query capability instead of requiring FULL.
+                val hardwareLevel = try {
+                    val id = Camera2CameraInfo.from(camera!!.cameraInfo).getCameraCharacteristic(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
+                    when (id) {
+                        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED -> "LIMITED"
+                        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL -> "FULL"
+                        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3 -> "LEVEL_3"
+                        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY -> "LEGACY"
+                        else -> "UNKNOWN"
+                    }
+                } catch (_: Exception) { "CameraX compatible mode" }
+                val actualMax = camera!!.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                hardwareText.text = "Camera2: $hardwareLevel  •  Zoom supported: up to %.1f×".format(Locale.US, actualMax)
+                zoomSlider.max = ((actualMax - 1f) * 100f).toInt().coerceAtLeast(0)
                 setZoom(1f)
             } catch (e: Exception) { Toast.makeText(this, "Camera unavailable: ${e.message}", Toast.LENGTH_LONG).show() }
         }, ContextCompat.getMainExecutor(this))
